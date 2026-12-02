@@ -10,7 +10,7 @@ concluido. A API ja registra e lista atividades, calcula o resumo estatistico e
 resolve um usuario anonimo ou nomeado. A migracao estrutural para arquitetura hexagonal foi
 realizada e o build em Java 25 foi validado.
 
-O MVP descrito nas notas ainda nao esta completo: planejamento, mobile e
+O MVP descrito nas notas ainda nao esta completo: planejamento e
 validacao ponta a ponta permanecem pendentes. Evolucao, metas, desafios,
 recordes GPS e badges de conquistas ja tem implementacao no backend.
 
@@ -20,7 +20,7 @@ recordes GPS e badges de conquistas ja tem implementacao no backend.
 | --- | --- | --- |
 | 0 - Preparacao | Parcial | Produto e escopo documentados; nao ha repositorio mobile neste workspace. |
 | 1 - Backend | Em andamento | User, Activity, atividades, stats basicos e usuario anonimo implementados. |
-| 2 - Mobile | Nao iniciado aqui | Nenhum projeto Flutter neste workspace. |
+| 2 - Mobile | Em andamento | App Flutter em repositorio separado; validacao ponta a ponta pendente. |
 | 3 - Qualidade | Parcial | Suites unitarias e de integracao passam no Java 25; faltam fluxo ponta a ponta. |
 | 4 - Pre-lancamento | Nao iniciado | Deploy, release mobile e materiais de loja pendentes. |
 | 5 - MVP pronto | Nao atingido | Depende das capacidades e validacoes abaixo. |
@@ -50,8 +50,8 @@ recordes GPS e badges de conquistas ja tem implementacao no backend.
 | Grupos | Criacao, busca paginada, adesao imediata e saida; desafios visiveis aos membros |
 | Amizades | Solicitacao por UUID, aceite, remocao e bloqueio; desafios entre amizades aceitas; busca de usuarios ainda pendente |
 | Administradores | Bootstrap unico por segredo, concessao e revogacao por administrador, auditoria das alteracoes; nao ha rate limiting |
-| Modelos de badges | Criacao por administrador com cor e dois icones fixos; SVG gerado pela API e vinculado aos desafios; integracao do app pendente |
-| Desafios compartilhados | Rascunho, publicacao imutavel, visibilidade por publico, adesao, progresso e badges permanentes implementados na API; integracao do app pendente |
+| Modelos de badges | Criacao por administrador com cor e dois icones fixos; SVG gerado pela API e vinculado aos desafios; criacao e exibicao integradas no app, sem validacao ponta a ponta |
+| Desafios compartilhados | Rascunho, publicacao imutavel, visibilidade por publico, adesao, progresso e badges permanentes implementados na API e integrados no app; contratos validados por HTTP contra a API real em 2026-11-27 (banco isolado); teste manual do app no aparelho pendente |
 | Desafios com conquistas permanentes | Implementados em 2026-11-27: snapshot em `goals` (`V9`), `GET /goals/badges`; exclusao protegida com `409` e conquistas preservadas apos editar/apagar atividades. Imagem PNG de medalha removida. |
 | PRs por trecho GPS | Implementados em 2026-11-27: `GET /stats/records`, top 3 por 5 km/10 km/21,0975 km/42,195 km, qualquer tipo de atividade; um melhor trecho por atividade, sem atravessar pausas; GPX antigo sem horario nao participa |
 | `GET /stats/evolution` | Implementado (semanal, `weeks` de 1 a 52) |
@@ -95,8 +95,8 @@ recordes GPS e badges de conquistas ja tem implementacao no backend.
    sao removidos; criar job agendado.
 3. **JWT de acesso ainda com validade de 30 dias:** o refresh token traz pouco ganho
    ate reduzir o TTL do JWT (ex.: 15-60 min).
-4. **App Flutter nao integrado:** o app ainda usa so `POST /auth/anonymous`; falta
-   login, cadastro, refresh automatico, recuperacao de senha e conversao de conta.
+4. **Recuperacao no app:** login, cadastro, refresh automatico e conversao de conta
+   estao integrados ao Flutter; a recuperacao de senha ainda nao tem interface.
 5. **Senha limitada a 72 bytes (BCrypt):** a validacao usa numero de caracteres (8-72),
    entao senhas multibyte podem ser truncadas silenciosamente.
 6. **Protecao de timing parcial:** o login e protegido, mas
