@@ -524,6 +524,26 @@ API sobe normalmente e apenas `POST /coach/ask` retorna `503`.
    `OLLAMA_READ_TIMEOUT` (padrão `90s`) limita a espera pela resposta; aumente-o em máquinas lentas.
    O timeout é aplicado por `spring.http.clients.*`, global, mas hoje só o Ollama usa cliente HTTP.
 
+#### Ollama no Windows com API no Podman/WSL
+
+Se `host.containers.internal` apontar para o gateway da rede de containers em vez
+do Windows, o compose aceita `OLLAMA_HOST_IP` como alternativa. `OLLAMA_BASE_URL`,
+quando definida, tem prioridade: remova essa variável do `.env` para usar o IP.
+
+Com o Ollama acessível pela VM do Podman, execute no PowerShell:
+
+```powershell
+$env:OLLAMA_HOST_IP = (podman machine ssh 'ip -4 route show default' | Select-Object -First 1).Trim().Split(' ')[2]
+if (-not $env:OLLAMA_HOST_IP) { throw 'WSL gateway not found' }
+podman compose up -d --no-deps --force-recreate api
+podman compose exec api printenv OLLAMA_BASE_URL
+```
+
+O último comando deve mostrar o gateway na URL do Ollama. Repita após reiniciar
+o WSL se o IP mudar; o compose não descobre esse IP automaticamente. O Ollama deve
+escutar em uma interface acessível pela VM, com acesso restrito por firewall, sem
+exposição à internet.
+
 ### Perfis de configuração (`application.yaml`)
 
 O projeto usa profiles do Spring. Com Jackson 3, a propriedade de datas é `spring.jackson.datatype.datetime.write-dates-as-timestamps` (antes ficava em `spring.jackson.serialization`).
