@@ -2,6 +2,7 @@ package com.correai.api.adapter.out.ai;
 
 import com.correai.api.domain.model.coach.CoachActivity;
 import com.correai.api.domain.model.coach.CoachGoal;
+import com.correai.api.domain.model.coach.CoachMessage;
 import com.correai.api.domain.model.coach.CoachUnavailableException;
 import com.correai.api.domain.model.goal.GoalPeriod;
 import com.correai.api.domain.model.goal.GoalType;
@@ -11,6 +12,9 @@ import com.correai.api.domain.port.out.coach.CoachToolbox;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.ai.chat.client.ChatClient;
+import org.springframework.ai.chat.messages.AssistantMessage;
+import org.springframework.ai.chat.messages.Message;
+import org.springframework.ai.chat.messages.UserMessage;
 import org.springframework.ai.tool.annotation.Tool;
 import org.springframework.ai.tool.annotation.ToolParam;
 import org.springframework.stereotype.Component;
@@ -33,11 +37,12 @@ public class SpringAiCoachModelAdapter implements CoachModelPort {
     }
 
     @Override
-    public String chat(String systemPrompt, String userMessage, CoachToolbox toolbox) {
+    public String chat(String systemPrompt, List<CoachMessage> history, String userMessage, CoachToolbox toolbox) {
         String answer;
         try {
             answer = chatClient.prompt()
                     .system(systemPrompt)
+                    .messages(history.stream().map(SpringAiCoachModelAdapter::toMessage).toList())
                     .user(userMessage)
                     .tools(new CoachTools(toolbox))
                     .call()
@@ -52,6 +57,13 @@ public class SpringAiCoachModelAdapter implements CoachModelPort {
             throw new CoachUnavailableException();
         }
         return answer.strip();
+    }
+
+    private static Message toMessage(CoachMessage message) {
+        return switch (message.role()) {
+            case USER -> new UserMessage(message.content());
+            case ASSISTANT -> new AssistantMessage(message.content());
+        };
     }
 
     static final class CoachTools {

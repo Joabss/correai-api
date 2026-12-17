@@ -6,6 +6,7 @@ import com.correai.api.domain.model.activity.PerceivedEffort;
 import com.correai.api.domain.model.activity.TrainingType;
 import com.correai.api.domain.model.coach.CoachActivity;
 import com.correai.api.domain.model.coach.CoachGoal;
+import com.correai.api.domain.model.coach.CoachMessage;
 import com.correai.api.domain.model.coach.CoachReply;
 import com.correai.api.domain.model.coach.CoachUnavailableException;
 import com.correai.api.domain.model.goal.Goal;
@@ -14,6 +15,7 @@ import com.correai.api.domain.model.goal.GoalType;
 import com.correai.api.domain.model.pagination.PageQuery;
 import com.correai.api.domain.model.pagination.PageResult;
 import com.correai.api.domain.port.in.activity.ListActivitiesUseCase;
+import com.correai.api.domain.port.in.coach.AskCoachUseCase;
 import com.correai.api.domain.port.in.goal.GoalProgress;
 import com.correai.api.domain.port.in.goal.ListGoalsUseCase;
 import com.correai.api.domain.port.in.stats.GetStatsSummaryUseCase;
@@ -53,14 +55,17 @@ class CoachApplicationServiceTest {
     }
 
     @Test
-    void ask_shouldPassPromptAndQuestionToModel() {
+    void ask_shouldPassPromptHistoryAndQuestionToModel() {
         CoachModelPort model = mock(CoachModelPort.class);
-        when(model.chat(any(), any(), any())).thenReturn("Bom treino!");
+        when(model.chat(any(), any(), any(), any())).thenReturn("Bom treino!");
+        List<CoachMessage> history = List.of(
+                new CoachMessage(CoachMessage.Role.USER, "Quanto corri?"),
+                new CoachMessage(CoachMessage.Role.ASSISTANT, "12 km nesta semana."));
 
-        CoachReply reply = serviceWith(model).ask(userId, "  Como estou indo?  ");
+        CoachReply reply = serviceWith(model).ask(userId, "  Como estou indo?  ", history);
 
         ArgumentCaptor<String> systemPrompt = ArgumentCaptor.forClass(String.class);
-        verify(model).chat(systemPrompt.capture(), eq("Como estou indo?"), any());
+        verify(model).chat(systemPrompt.capture(), eq(history), eq("Como estou indo?"), any());
         assertThat(systemPrompt.getValue()).contains("2026-03-10");
         assertThat(reply.answer()).isEqualTo("Bom treino!");
         assertThat(reply.suggestedGoal()).isNull();
@@ -71,12 +76,12 @@ class CoachApplicationServiceTest {
         StatsSummary summary = new StatsSummary(10, 30, 2, 3, 8);
         when(stats.getSummary(userId)).thenReturn(summary);
         AtomicReference<StatsSummary> seen = new AtomicReference<>();
-        CoachModelPort model = (system, question, toolbox) -> {
+        CoachModelPort model = (system, history, question, toolbox) -> {
             seen.set(toolbox.statsSummary());
             return "ok";
         };
 
-        serviceWith(model).ask(userId, "Quantos km nesta semana?");
+        serviceWith(model).ask(userId, "Quantos km nesta semana?", List.of());
 
         assertThat(seen.get()).isEqualTo(summary);
         verify(stats).getSummary(userId);
@@ -84,12 +89,12 @@ class CoachApplicationServiceTest {
 
     @Test
     void ask_shouldReturnGoalProposedByModel() {
-        CoachModelPort model = (system, question, toolbox) -> {
+        CoachModelPort model = (system, history, question, toolbox) -> {
             toolbox.proposeGoal(GoalType.DISTANCE_KM, GoalPeriod.WEEKLY, 15.0);
             return "Que tal 15 km por semana?";
         };
 
-        CoachReply reply = serviceWith(model).ask(userId, "Sugira uma meta");
+        CoachReply reply = serviceWith(model).ask(userId, "Sugira uma meta", List.of());
 
         assertThat(reply.suggestedGoal()).isNotNull();
         assertThat(reply.suggestedGoal().type()).isEqualTo(GoalType.DISTANCE_KM);
@@ -100,12 +105,12 @@ class CoachApplicationServiceTest {
     @Test
     void ask_shouldIgnoreInvalidGoalProposal() {
         AtomicReference<String> toolResult = new AtomicReference<>();
-        CoachModelPort model = (system, question, toolbox) -> {
+        CoachModelPort model = (system, history, question, toolbox) -> {
             toolResult.set(toolbox.proposeGoal(GoalType.DISTANCE_KM, null, -3.0));
             return "ok";
         };
 
-        CoachReply reply = serviceWith(model).ask(userId, "Sugira uma meta");
+        CoachReply reply = serviceWith(model).ask(userId, "Sugira uma meta", List.of());
 
         assertThat(toolResult.get()).startsWith("Invalid goal");
         assertThat(reply.suggestedGoal()).isNull();
@@ -116,18 +121,31 @@ class CoachApplicationServiceTest {
         CoachModelPort model = mock(CoachModelPort.class);
         CoachApplicationService service = serviceWith(model);
 
-        assertThatThrownBy(() -> service.ask(userId, "   ")).isInstanceOf(IllegalArgumentException.class);
-        assertThatThrownBy(() -> service.ask(userId, null)).isInstanceOf(IllegalArgumentException.class);
-        assertThatThrownBy(() -> service.ask(userId, "a".repeat(501))).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> service.ask(userId, "   ", List.of())).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> service.ask(userId, null, List.of())).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> service.ask(userId, "a".repeat(501), List.of())).isInstanceOf(IllegalArgumentException.class);
+        List<CoachMessage> tooLong = java.util.Collections.nCopies(AskCoachUseCase.MAX_HISTORY_MESSAGES + 1,
+                new CoachMessage(CoachMessage.Role.USER, "oi"));
+        assertThatThrownBy(() -> service.ask(userId, "Oi", tooLong)).isInstanceOf(IllegalArgumentException.class);
         verifyNoInteractions(model);
+    }
+
+    @Test
+    void ask_withNullHistory_shouldSendEmptyHistory() {
+        CoachModelPort model = mock(CoachModelPort.class);
+        when(model.chat(any(), any(), any(), any())).thenReturn("ok");
+
+        serviceWith(model).ask(userId, "Oi", null);
+
+        verify(model).chat(any(), eq(List.of()), eq("Oi"), any());
     }
 
     @Test
     void ask_shouldPropagateModelUnavailability() {
         CoachModelPort model = mock(CoachModelPort.class);
-        when(model.chat(any(), any(), any())).thenThrow(new CoachUnavailableException());
+        when(model.chat(any(), any(), any(), any())).thenThrow(new CoachUnavailableException());
 
-        assertThatThrownBy(() -> serviceWith(model).ask(userId, "Oi"))
+        assertThatThrownBy(() -> serviceWith(model).ask(userId, "Oi", List.of()))
                 .isInstanceOf(CoachUnavailableException.class);
     }
 

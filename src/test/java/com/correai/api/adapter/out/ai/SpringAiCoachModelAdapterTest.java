@@ -1,5 +1,6 @@
 package com.correai.api.adapter.out.ai;
 
+import com.correai.api.domain.model.coach.CoachMessage;
 import com.correai.api.domain.model.coach.CoachUnavailableException;
 import com.correai.api.domain.model.goal.GoalPeriod;
 import com.correai.api.domain.model.goal.GoalType;
@@ -7,6 +8,8 @@ import com.correai.api.domain.port.out.coach.CoachToolbox;
 import org.junit.jupiter.api.Test;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.chat.messages.AssistantMessage;
+import org.springframework.ai.chat.messages.Message;
+import org.springframework.ai.chat.messages.MessageType;
 import org.springframework.ai.chat.model.ChatModel;
 import org.springframework.ai.chat.model.ChatResponse;
 import org.springframework.ai.chat.model.Generation;
@@ -20,6 +23,7 @@ import java.util.concurrent.atomic.AtomicReference;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.tuple;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -40,7 +44,8 @@ class SpringAiCoachModelAdapterTest {
     void chat_shouldSendSystemAndUserMessagesAndReturnAnswer() {
         AtomicReference<Prompt> captured = new AtomicReference<>();
 
-        String answer = adapterReturning("  Continue assim!  ", captured).chat("regras", "Como estou?", toolbox);
+        String answer = adapterReturning("  Continue assim!  ", captured)
+                .chat("regras", List.of(), "Como estou?", toolbox);
 
         assertThat(answer).isEqualTo("Continue assim!");
         assertThat(captured.get().getSystemMessage().getText()).isEqualTo("regras");
@@ -48,10 +53,28 @@ class SpringAiCoachModelAdapterTest {
     }
 
     @Test
+    void chat_shouldSendHistoryInOrderBetweenSystemAndQuestion() {
+        AtomicReference<Prompt> captured = new AtomicReference<>();
+        List<CoachMessage> history = List.of(
+                new CoachMessage(CoachMessage.Role.USER, "Quanto corri?"),
+                new CoachMessage(CoachMessage.Role.ASSISTANT, "12 km."));
+
+        adapterReturning("ok", captured).chat("regras", history, "E no mês?", toolbox);
+
+        assertThat(captured.get().getInstructions())
+                .extracting(Message::getMessageType, Message::getText)
+                .containsExactly(
+                        tuple(MessageType.SYSTEM, "regras"),
+                        tuple(MessageType.USER, "Quanto corri?"),
+                        tuple(MessageType.ASSISTANT, "12 km."),
+                        tuple(MessageType.USER, "E no mês?"));
+    }
+
+    @Test
     void chat_withEmptyAnswer_shouldThrowUnavailable() {
         SpringAiCoachModelAdapter adapter = adapterReturning(" ", new AtomicReference<>());
 
-        assertThatThrownBy(() -> adapter.chat("regras", "Oi", toolbox))
+        assertThatThrownBy(() -> adapter.chat("regras", List.of(), "Oi", toolbox))
                 .isInstanceOf(CoachUnavailableException.class);
     }
 
@@ -62,7 +85,7 @@ class SpringAiCoachModelAdapterTest {
         };
         SpringAiCoachModelAdapter adapter = new SpringAiCoachModelAdapter(ChatClient.builder(failing));
 
-        assertThatThrownBy(() -> adapter.chat("regras", "Oi", toolbox))
+        assertThatThrownBy(() -> adapter.chat("regras", List.of(), "Oi", toolbox))
                 .isInstanceOf(CoachUnavailableException.class);
     }
 

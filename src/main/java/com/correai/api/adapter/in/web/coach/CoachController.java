@@ -27,6 +27,6 @@ public class CoachController {
             + "that is only created after the user confirms it via POST /goals")
     @PostMapping("/ask")
     public CoachResponse ask(@RequestAttribute("userId") UUID userId, @Valid @RequestBody CoachRequest request) {
-        return CoachResponse.from(askCoachUseCase.ask(userId, request.question()));
+        return CoachResponse.from(askCoachUseCase.ask(userId, request.question(), request.toHistory()));
     }
 }

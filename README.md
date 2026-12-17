@@ -125,7 +125,7 @@ Os erros seguem o formato RFC 7807 (`ProblemDetail`, `application/problem+json`)
 | GET    | `/goals`            | Lista desafios ativos e conquistas; progresso conquistado é preservado |
 | GET    | `/goals/badges`     | Lista conquistas permanentes do usuário |
 | DELETE | `/goals/{id}`       | Desativa desafio não concluído; após conclusão retorna `409` |
-| POST   | `/coach/ask`        | Pergunta ao coach de IA (`{"question"}`, até 500 caracteres); pode sugerir um desafio, sem criá-lo |
+| POST   | `/coach/ask`        | Pergunta ao coach de IA (`{"question", "history"?}`; pergunta até 500 caracteres, até 10 mensagens anteriores); pode sugerir um desafio, sem criá-lo |
 | GET    | `/achievements/me`  | Catálogo completo de badges de conquistas, com estado desbloqueado/bloqueado |
 | POST   | `/groups`           | Cria grupo aberto e adiciona seu criador |
 | GET    | `/groups?name=...`  | Pesquisa grupos pelo nome, com paginação |
@@ -428,7 +428,24 @@ perguntas sobre os treinos do usuário autenticado. O modelo só acessa os dados
 ferramentas de leitura (resumo de estatísticas, até 20 atividades recentes sem notas e desafios
 ativos) e de uma ferramenta que **propõe** um desafio. O coach nunca cria desafios: a resposta traz
 `suggestedGoal` (ou `null`) e o app, após a confirmação do usuário, envia `type`, `period` e
-`target` para `POST /goals`. Se o Ollama estiver fora do ar ou falhar, a API retorna `503`.
+`target` para `POST /goals`. Se o Ollama estiver fora do ar, falhar ou não responder dentro de
+`OLLAMA_READ_TIMEOUT` (padrão 90s, sem retentativa), a API retorna `503`.
+
+O servidor não guarda a conversa: para perguntas de acompanhamento, o app envia em `history` até 10
+mensagens anteriores, da mais antiga para a mais recente (`role` `USER` ou `ASSISTANT`, `content`
+até 2000 caracteres). Os números sempre vêm das ferramentas, não do histórico.
+
+```json
+{
+  "question": "E qual meta você sugere para a próxima semana?",
+  "history": [
+    { "role": "USER", "content": "Como foi minha semana?" },
+    { "role": "ASSISTANT", "content": "Você correu 12 km em 3 atividades." }
+  ]
+}
+```
+
+Resposta:
 
 ```json
 {
@@ -504,6 +521,8 @@ API sobe normalmente e apenas `POST /coach/ask` retorna `503`.
 3. Variáveis opcionais: `OLLAMA_BASE_URL` (padrão `http://localhost:11434`; com a API no Docker,
    use `http://host.docker.internal:11434`) e `OLLAMA_MODEL` (padrão `qwen2.5:3b`). Modelos
    maiores, como `qwen2.5:7b` ou `llama3.1:8b`, respondem melhor, mas exigem mais memória.
+   `OLLAMA_READ_TIMEOUT` (padrão `90s`) limita a espera pela resposta; aumente-o em máquinas lentas.
+   O timeout é aplicado por `spring.http.clients.*`, global, mas hoje só o Ollama usa cliente HTTP.
 
 ### Perfis de configuração (`application.yaml`)
 

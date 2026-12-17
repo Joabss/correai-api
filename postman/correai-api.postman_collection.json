@@ -1261,10 +1261,10 @@
                 "ask"
               ]
             },
-            "description": "Requer Ollama rodando com o modelo configurado (503 se indisponível). suggestedGoal vem null ou com type/period/target; para aceitar a sugestão, envie esses campos em POST /goals.",
+            "description": "Requer Ollama rodando com o modelo configurado (503 se indisponível ou após OLLAMA_READ_TIMEOUT). history é opcional: até 10 mensagens anteriores (mais antiga primeiro), role USER ou ASSISTANT, content até 2000 caracteres. suggestedGoal vem null ou com type/period/target; para aceitar a sugestão, envie esses campos em POST /goals.",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"question\": \"Como foi minha semana? Sugira uma meta para a próxima.\"\n}",
+              "raw": "{\n  \"question\": \"E qual meta você sugere para a próxima semana?\",\n  \"history\": [\n    { \"role\": \"USER\", \"content\": \"Como foi minha semana?\" },\n    { \"role\": \"ASSISTANT\", \"content\": \"Você correu 12 km em 3 atividades.\" }\n  ]\n}",
               "options": {
                 "raw": {
                   "language": "json"
