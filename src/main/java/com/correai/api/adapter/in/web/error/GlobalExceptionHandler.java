@@ -18,6 +18,7 @@ import com.correai.api.domain.model.admin.AdminConflictException;
 import com.correai.api.domain.model.badge.BadgeTemplateNotFoundException;
 import com.correai.api.domain.model.challenge.ChallengeConflictException;
 import com.correai.api.domain.model.challenge.ChallengeNotFoundException;
+import com.correai.api.domain.model.coach.CoachUnavailableException;
 import org.jspecify.annotations.NonNull;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -80,6 +81,13 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     ProblemDetail handleAdminAccessDenied(AdminAccessDeniedException exception) {
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.FORBIDDEN, exception.getMessage());
         problem.setTitle("Forbidden");
+        return problem;
+    }
+
+    @ExceptionHandler(CoachUnavailableException.class)
+    ProblemDetail handleCoachUnavailable(CoachUnavailableException exception) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.SERVICE_UNAVAILABLE, exception.getMessage());
+        problem.setTitle("Service Unavailable");
         return problem;
     }
 

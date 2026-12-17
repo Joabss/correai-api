@@ -21,6 +21,23 @@ spring:
       hibernate:
         default_schema: ${DB_SCHEMA:correai}
 
+  # AI coach: local Ollama model (free). The model must support tool calling.
+  ai:
+    ollama:
+      base-url: ${OLLAMA_BASE_URL:http://localhost:11434}
+      chat:
+        model: ${OLLAMA_MODEL:qwen2.5:3b}
+        temperature: 0.3
+    # Spring AI 2.x maps this to maxRetries: 0 = no retry, so the worst case stays at one read timeout.
+    retry:
+      max-attempts: 2
+
+  # Applies to every RestClient; today the only HTTP client of the API is the Ollama one.
+  http:
+    clients:
+      connect-timeout: ${OLLAMA_CONNECT_TIMEOUT:5s}
+      read-timeout: ${OLLAMA_READ_TIMEOUT:90s}
+
 app:
   cors:
     allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:3000,http://localhost:5173}

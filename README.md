@@ -73,7 +73,7 @@ implementam essas portas. O dominio nao conhece Spring, HTTP ou JPA.
 
 Um `HandlerInterceptor` (`UserContextInterceptor`) intercepta as requisições para
 `/activities/**`, `/stats/**`, `/goals/**`, `/achievements/**`, `/groups/**`,
-`/friendships/**`, `/admin/**`, `/badge-templates/**`, `/challenge-drafts/**` e `/users/me/**`:
+`/friendships/**`, `/admin/**`, `/badge-templates/**`, `/challenge-drafts/**`, `/coach/**` e `/users/me/**`:
 
 1. Exige o header `Authorization: Bearer <token>`.
 2. Valida assinatura e expiração do token e confirma que o usuário ainda existe.
@@ -83,7 +83,7 @@ Token ausente, inválido ou expirado resulta em `401`. O segredo é configurado 
 
 ### Tratamento de erros
 
-Os erros seguem o formato RFC 7807 (`ProblemDetail`, `application/problem+json`): `400` para parâmetros e payloads inválidos (com o mapa `errors` por campo na validação do body), `401` para autenticação e `500` para falhas inesperadas.
+Os erros seguem o formato RFC 7807 (`ProblemDetail`, `application/problem+json`): `400` para parâmetros e payloads inválidos (com o mapa `errors` por campo na validação do body), `401` para autenticação, `503` quando o coach de IA está indisponível e `500` para falhas inesperadas.
 
 ### Regras de negócio principais
 
@@ -125,6 +125,7 @@ Os erros seguem o formato RFC 7807 (`ProblemDetail`, `application/problem+json`)
 | GET    | `/goals`            | Lista desafios ativos e conquistas; progresso conquistado é preservado |
 | GET    | `/goals/badges`     | Lista conquistas permanentes do usuário |
 | DELETE | `/goals/{id}`       | Desativa desafio não concluído; após conclusão retorna `409` |
+| POST   | `/coach/ask`        | Pergunta ao coach de IA (`{"question", "history"?}`; pergunta até 500 caracteres, até 10 mensagens anteriores); pode sugerir um desafio, sem criá-lo |
 | GET    | `/achievements/me`  | Catálogo completo de badges de conquistas, com estado desbloqueado/bloqueado |
 | POST   | `/groups`           | Cria grupo aberto e adiciona seu criador |
 | GET    | `/groups?name=...`  | Pesquisa grupos pelo nome, com paginação |
@@ -422,6 +423,40 @@ Desafios de pace também trazem `targetPace` e `currentPace` no formato `mm:ss`.
 
 As consultas por intervalo de datas usadas nas estatísticas não são paginadas, pois alimentam somas.
 
+**Coach de IA (`POST /coach/ask`):** um agente com LLM local (Ollama, via Spring AI) responde
+perguntas sobre os treinos do usuário autenticado. O modelo só acessa os dados dele por meio de
+ferramentas de leitura (resumo de estatísticas, até 20 atividades recentes sem notas e desafios
+ativos) e de uma ferramenta que **propõe** um desafio. O coach nunca cria desafios: a resposta traz
+`suggestedGoal` (ou `null`) e o app, após a confirmação do usuário, envia `type`, `period` e
+`target` para `POST /goals`. Se o Ollama estiver fora do ar, falhar ou não responder dentro de
+`OLLAMA_READ_TIMEOUT` (padrão 90s, sem retentativa), a API retorna `503`.
+
+O servidor não guarda a conversa: para perguntas de acompanhamento, o app envia em `history` até 10
+mensagens anteriores, da mais antiga para a mais recente (`role` `USER` ou `ASSISTANT`, `content`
+até 2000 caracteres). Os números sempre vêm das ferramentas, não do histórico.
+
+```json
+{
+  "question": "E qual meta você sugere para a próxima semana?",
+  "history": [
+    { "role": "USER", "content": "Como foi minha semana?" },
+    { "role": "ASSISTANT", "content": "Você correu 12 km em 3 atividades." }
+  ]
+}
+```
+
+Resposta:
+
+```json
+{
+  "answer": "Você correu 12 km nesta semana. Que tal 15 km na próxima?",
+  "suggestedGoal": { "type": "DISTANCE_KM", "period": "WEEKLY", "target": 15, "targetPace": null }
+}
+```
+
+As respostas são geradas por um modelo pequeno e podem conter imprecisões; o coach não substitui
+orientação médica. A decisão está registrada em [`docs/adr/0002-coach-ia-com-spring-ai-e-ollama.md`](docs/adr/0002-coach-ia-com-spring-ai-e-ollama.md).
+
 **Exemplo de payload para `POST /activities`:**
 ```json
 {
@@ -458,6 +493,7 @@ A collection contém as pastas:
 - **Perfil e arquivos**: alterar perfil e enviar ou consultar fotos e percursos GPX.
 - **Stats**: resumo estatístico, evolução semanal e recordes pessoais do usuário.
 - **Goals**: criar desafios (km, atividades e pace), listar progresso/conquistas; remover somente desafios sem conquista.
+- **Coach**: perguntar ao coach de IA (requer Ollama).
 - **Achievements**: consultar o catálogo completo de badges e o estado desbloqueado/bloqueado.
 - **Actuator**: health check da aplicação.
 
@@ -470,6 +506,23 @@ A collection contém as pastas:
   - JDK 25
   - Maven (ou usar o wrapper `./mvnw` incluso no projeto)
   - PostgreSQL 16 rodando localmente
+- Opcional, apenas para o coach de IA: [Ollama](https://ollama.com/download) (gratuito, roda localmente)
+
+### Coach de IA (Ollama)
+
+O coach usa um modelo local; não há custo por uso nem envio de dados a terceiros. Sem o Ollama, a
+API sobe normalmente e apenas `POST /coach/ask` retorna `503`.
+
+1. Instale o Ollama e baixe um modelo com suporte a *tool calling* (cerca de 2 GB):
+   ```bash
+   ollama pull qwen2.5:3b
+   ```
+2. Mantenha o Ollama em execução (ele escuta em `http://localhost:11434`).
+3. Variáveis opcionais: `OLLAMA_BASE_URL` (padrão `http://localhost:11434`; com a API no Docker,
+   use `http://host.docker.internal:11434`) e `OLLAMA_MODEL` (padrão `qwen2.5:3b`). Modelos
+   maiores, como `qwen2.5:7b` ou `llama3.1:8b`, respondem melhor, mas exigem mais memória.
+   `OLLAMA_READ_TIMEOUT` (padrão `90s`) limita a espera pela resposta; aumente-o em máquinas lentas.
+   O timeout é aplicado por `spring.http.clients.*`, global, mas hoje só o Ollama usa cliente HTTP.
 
 ### Perfis de configuração (`application.yaml`)
 

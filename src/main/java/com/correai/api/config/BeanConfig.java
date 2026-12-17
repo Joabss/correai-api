@@ -2,6 +2,10 @@ package com.correai.api.config;
 
 import com.correai.api.application.challenge.ChallengeActivityEvaluationService;
 import com.correai.api.application.achievement.AchievementApplicationService;
+import com.correai.api.application.coach.CoachApplicationService;
+import com.correai.api.domain.port.in.activity.ListActivitiesUseCase;
+import com.correai.api.domain.port.in.goal.ListGoalsUseCase;
+import com.correai.api.domain.port.out.coach.CoachModelPort;
 import com.correai.api.application.common.StreakCalculator;
 import com.correai.api.application.goal.GoalApplicationService;
 import com.correai.api.application.group.GroupApplicationService;
@@ -102,6 +106,13 @@ public class BeanConfig {
     public GoalApplicationService goalApplicationService(
             GoalRepositoryPort goalRepository, ActivityRepositoryPort activityRepository, Clock clock) {
         return new GoalApplicationService(goalRepository, activityRepository, clock);
+    }
+
+    @Bean
+    public CoachApplicationService coachApplicationService(
+            GetStatsSummaryUseCase stats, ListActivitiesUseCase activities, ListGoalsUseCase goals,
+            CoachModelPort model, Clock clock) {
+        return new CoachApplicationService(stats, activities, goals, model, clock);
     }
 
     @Bean

@@ -57,6 +57,7 @@ recordes GPS e badges de conquistas ja tem implementacao no backend.
 | `GET /stats/evolution` | Implementado (semanal, `weeks` de 1 a 52) |
 | PlannedActivity | Pendente |
 | Badges de conquistas (`/achievements/me`) | Implementados em 2026-11-28: catalogo fixo de 19 badges (`BadgeCode`), independente dos desafios; 15 com criterio computavel (distancias, sequencia de dias, km/mes, horario, recordes pessoais, metas semanais consecutivas, rotas exploradas), 4 bloqueados sem criterio ainda (`rei_da_montanha`, `chuva`, `em_grupo`, `campeao`); avaliados a cada criacao/edicao/exclusao de atividade; conquista e permanente (`user_badges`, `V10`) |
+| Coach de IA (`POST /coach/ask`) | Implementado em 2026-12-09: agente com Spring AI 2.1.0 e Ollama local (`qwen2.5:3b` por padrao, custo zero); ferramentas de leitura de estatisticas, atividades recentes e desafios ativos, e proposta de desafio confirmada pelo usuario via `POST /goals`; historico de conversa sem estado no servidor (ate 10 mensagens enviadas pelo cliente) e timeout de leitura de 90s sem retentativa (2026-12-17); `503` se o modelo estiver indisponivel (ADR 0002). Tela no app e validacao com o modelo real pendentes |
 
 ## Arquitetura e plataforma
 
@@ -85,6 +86,10 @@ recordes GPS e badges de conquistas ja tem implementacao no backend.
    `JWT_SECRET` forte e planejar rotacao/refresh de tokens.
 2. Os testes de persistencia usam H2 e nao cobrem diferencas do PostgreSQL.
 3. `avgPaceSeconds` e persistido, embora as notas definam pace como derivado.
+4. O coach de IA nao tem rate limiting; cada pergunta ocupa uma thread durante a geracao (limitada
+   por `OLLAMA_READ_TIMEOUT`, padrao 90s, sem retentativa). O historico enviado pelo cliente nao e
+   confiavel, mas as ferramentas continuam presas ao usuario do JWT. A qualidade das respostas
+   depende do modelo local.
 
 ## Limitacoes conhecidas da autenticacao (ajustes futuros)
 
