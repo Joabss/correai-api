@@ -26,7 +26,7 @@ public class WebConfig implements WebMvcConfigurer {
         registry.addInterceptor(interceptor)
                 .addPathPatterns("/activities/**", "/stats/**", "/goals/**", "/achievements/**", "/groups/**",
                         "/friendships/**", "/admin/**", "/badge-templates/**", "/challenge-drafts/**",
-                        "/challenges/**", "/challenge-badges/**",
+                        "/challenges/**", "/challenge-badges/**", "/coach/**",
                         "/users/me", "/users/me/**")
                 .excludePathPatterns(
                         "/actuator/**",

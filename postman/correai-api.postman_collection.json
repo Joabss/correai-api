@@ -1229,6 +1229,54 @@
       ]
     },
     {
+      "name": "Coach",
+      "item": [
+        {
+          "name": "Perguntar ao coach",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/coach/ask",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "coach",
+                "ask"
+              ]
+            },
+            "description": "Requer Ollama rodando com o modelo configurado (503 se indisponível). suggestedGoal vem null ou com type/period/target; para aceitar a sugestão, envie esses campos em POST /goals.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"question\": \"Como foi minha semana? Sugira uma meta para a próxima.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
       "name": "Achievements",
       "item": [
         {

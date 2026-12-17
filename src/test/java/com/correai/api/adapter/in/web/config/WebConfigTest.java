@@ -40,7 +40,7 @@ class WebConfigTest {
         verify(registry).addInterceptor(interceptor);
         verify(registration).addPathPatterns("/activities/**", "/stats/**", "/goals/**", "/achievements/**", "/groups/**",
                 "/friendships/**", "/admin/**", "/badge-templates/**", "/challenge-drafts/**",
-                "/challenges/**", "/challenge-badges/**",
+                "/challenges/**", "/challenge-badges/**", "/coach/**",
                 "/users/me", "/users/me/**");
         verify(registration).excludePathPatterns("/actuator/**", "/error");
     }
